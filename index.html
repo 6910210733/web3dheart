@@ -1,0 +1,1965 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Tonfxii</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background: #060205;
+      color: #f6eaef;
+      font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, "Noto Sans Thai", "Sarabun", "Leelawadee UI", Thonburi, sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 48%, #14060d 0%, #090307 54%, #040103 100%);
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ปุ่มซ่อนและช่องพิมพ์มุมขวาบน (รองรับ Safe Area ของ iPhone / iPad) */
+    #msg-widget {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top, 0px));
+      right: calc(16px + env(safe-area-inset-right, 0px));
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      flex-direction: row-reverse;
+      gap: 8px;
+    }
+
+    #btn-toggle {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 168, 204, 0.30);
+      background: rgba(16, 5, 11, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #fbe6ef;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.22;
+      transition: opacity 0.28s ease, border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    #btn-toggle:hover,
+    #msg-widget.open #btn-toggle {
+      opacity: 1;
+      background: rgba(28, 9, 18, 0.86);
+      border-color: rgba(255, 178, 210, 0.60);
+      box-shadow: 0 0 14px rgba(232, 92, 148, 0.24);
+    }
+
+    #btn-toggle svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    #btn-toggle .icon-close {
+      display: none;
+    }
+
+    #msg-widget.open #btn-toggle .icon-edit {
+      display: none;
+    }
+
+    #msg-widget.open #btn-toggle .icon-close {
+      display: block;
+    }
+
+    #input-wrap {
+      width: 0;
+      opacity: 0;
+      overflow: hidden;
+      pointer-events: none;
+      transform: translateX(6px);
+      transition: width 0.28s ease, opacity 0.22s ease, transform 0.28s ease;
+    }
+
+    #msg-widget.open #input-wrap {
+      width: min(260px, calc(100vw - 84px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0);
+    }
+
+    #custom-msg {
+      width: 100%;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 178, 210, 0.44);
+      background: rgba(20, 7, 14, 0.86);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #fdeef4;
+      font-family: "Noto Sans Thai", "Sarabun", "Leelawadee UI", Thonburi, ui-sans-serif, system-ui, sans-serif;
+      font-size: 16px;
+      text-align: center;
+      outline: none;
+      box-shadow: 0 0 18px rgba(232, 92, 148, 0.16);
+      user-select: text;
+    }
+
+    #custom-msg::placeholder {
+      color: rgba(235, 198, 214, 0.55);
+    }
+
+    #custom-msg:focus {
+      border-color: rgba(255, 192, 220, 0.74);
+    }
+
+    @media (hover: none) {
+      #btn-toggle {
+        opacity: 0.34;
+      }
+    }
+
+    @media (max-width: 600px) {
+      #msg-widget {
+        top: calc(10px + env(safe-area-inset-top, 0px));
+        right: calc(12px + env(safe-area-inset-right, 0px));
+      }
+
+      #btn-toggle {
+        width: 36px;
+        height: 36px;
+      }
+
+      #custom-msg {
+        padding: 7px 12px;
+      }
+    }
+
+    @media (min-width: 601px) and (max-width: 1180px) {
+      #btn-toggle {
+        width: 36px;
+        height: 36px;
+      }
+
+      #input-wrap {
+        transition: width 0.28s ease, opacity 0.22s ease, transform 0.28s ease;
+      }
+
+      #msg-widget.open #input-wrap {
+        width: min(300px, calc(100vw - 96px));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div id="msg-widget">
+    <button id="btn-toggle" type="button" aria-label="แก้ไขข้อความ" aria-expanded="false" aria-controls="custom-msg">
+      <svg class="icon-edit" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+      </svg>
+      <svg class="icon-close" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </svg>
+    </button>
+    <div id="input-wrap">
+      <input
+        id="custom-msg"
+        type="text"
+        value="i love you"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="พิมพ์ข้อความในหัวใจ... (คั่นด้วย ,)"
+        aria-label="ข้อความเล็ก ๆ ในหัวใจ"
+      />
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ---------------- ตั้งค่าหลัก (ชุดเดียวกับหัวใจทุกค่า) ----------------
+      const H_H = 44;
+      const H_W = 90;
+      const ASPECT = 1.88;
+      const BPM = 40;
+      const GLOW_POWER = 0.45;
+      const LOCKED_FIRST_TEXT = "i love you";
+
+      const RAMP = " .,:;i!+=-ox*#%@&8W";
+      const PETAL_CHARS = ["*", "+", ".", ",", "·"];
+      const SCRAMBLE = "#%@*+=-:/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      const FONT_STACK = 'ui-monospace, "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, "Noto Sans Thai", "Sarabun", "Leelawadee UI", Thonburi, sans-serif';
+
+      // โทนสีหัวใจและกลีบดอกไม้ (แดงไวน์พลัม -> โรส -> ชมพูพาสเทล -> ขาวมุกอมชมพู)
+      const PALETTE = [
+        [0.34, 0.08, 0.18],
+        [0.64, 0.16, 0.34],
+        [0.86, 0.33, 0.52],
+        [0.95, 0.58, 0.72],
+        [0.99, 0.82, 0.89],
+        [1.00, 0.96, 0.97],
+      ];
+
+      // โทนสีเกสรดอกไม้
+      const PAL_STAMEN = [
+        [0.62, 0.28, 0.32],
+        [0.88, 0.58, 0.50],
+        [0.98, 0.84, 0.68],
+        [1.00, 0.95, 0.86],
+      ];
+
+      // โทนสีก้านและใบไม้ (เขียวเสจหม่นแสงจันทร์)
+      const PAL_LEAF = [
+        [0.14, 0.20, 0.18],
+        [0.24, 0.36, 0.30],
+        [0.38, 0.54, 0.44],
+        [0.58, 0.74, 0.64],
+      ];
+
+      const GLYPHS = {
+        I: [
+          "#######",
+          "  ###  ",
+          "  ###  ",
+          "  ###  ",
+          "  ###  ",
+          "  ###  ",
+          "  ###  ",
+          "  ###  ",
+          "  ###  ",
+          "#######",
+        ],
+        l: [
+          "####  ",
+          " ###  ",
+          " ###  ",
+          " ###  ",
+          " ###  ",
+          " ###  ",
+          " ###  ",
+          " ###  ",
+          " ###  ",
+          "######",
+        ],
+        o: [
+          "   #####   ",
+          " ###   ### ",
+          "###     ###",
+          "###     ###",
+          "###     ###",
+          " ###   ### ",
+          "   #####   ",
+        ],
+        v: [
+          "####   ####",
+          " ###   ### ",
+          " ###   ### ",
+          "  ### ###  ",
+          "  ### ###  ",
+          "   #####   ",
+          "    ###    ",
+        ],
+        e: [
+          "   #####   ",
+          " ###   ### ",
+          "###     ###",
+          "###########",
+          "###        ",
+          " ###   ### ",
+          "   #####   ",
+        ],
+        y: [
+          "####   ####",
+          " ###   ### ",
+          " ###   ### ",
+          "  ### ###  ",
+          "  ### ###  ",
+          "   #####   ",
+          "    ###    ",
+          "    ###    ",
+          "   ###     ",
+          " #####     ",
+          " ####      ",
+        ],
+        u: [
+          "###     ###",
+          "###     ###",
+          "###     ###",
+          "###     ###",
+          "###     ###",
+          " ###   ####",
+          "  ##### ###",
+        ],
+      };
+
+      const HEART_SCENES = [
+        { name: "phrase", dur: 3.4 },
+        { name: "form",   dur: 4.2 },
+        { name: "love",   dur: 12.0 },
+        { name: "finale", dur: 6.2 },
+      ];
+      const TOTAL_HEART_DUR = HEART_SCENES.reduce((acc, s) => acc + s.dur, 0);
+
+      // ---------------- Helper & Math ----------------
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function cellHash(r, c, seed) {
+        let h = (r * 374761393 + c * 668265263 + seed * 1442695041) | 0;
+        h = Math.imul(h ^ (h >>> 13), 1274126177);
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+      }
+
+      const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
+      const smooth = (x) => {
+        const c = clamp(x, 0, 1);
+        return c * c * (3 - 2 * c);
+      };
+
+      function sampleNamedPalette(pal, x, out, idx) {
+        const c = clamp(x, 0, 1);
+        const n = pal.length - 1;
+        const pos = c * n;
+        const i0 = Math.min(Math.floor(pos), n - 1);
+        const frac = pos - i0;
+        const a = pal[i0];
+        const b = pal[i0 + 1];
+        out[idx]     = Math.round((a[0] + (b[0] - a[0]) * frac) * 255);
+        out[idx + 1] = Math.round((a[1] + (b[1] - a[1]) * frac) * 255);
+        out[idx + 2] = Math.round((a[2] + (b[2] - a[2]) * frac) * 255);
+      }
+
+      const samplePalette = (x, out, idx) => sampleNamedPalette(PALETTE, x, out, idx);
+
+      // เฟสของจังหวะ 40 BPM ที่ลูปสนิทตาม TOTAL_HEART_DUR
+      const LOOP_BEATS = Math.max(1, Math.round((TOTAL_HEART_DUR * BPM) / 60));
+      const LOOP_OMEGA = (Math.PI * 2 * LOOP_BEATS) / TOTAL_HEART_DUR;
+
+      function beat(t) {
+        const ph = ((t * BPM) / 60) % 1;
+        return (
+          Math.exp(-Math.pow((ph - 0.12) / 0.09, 2)) +
+          0.46 * Math.exp(-Math.pow((ph - 0.31) / 0.10, 2))
+        );
+      }
+
+      function heartScaleAtNorm(xx, yy) {
+        let lo = 0.01;
+        let hi = 2.60;
+        for (let it = 0; it < 18; it++) {
+          const mid = 0.5 * (lo + hi);
+          const xs = xx / mid;
+          const ys = yy / mid;
+          const a = xs * xs + ys * ys - 1;
+          const f = a * a * a - xs * xs * ys * ys * ys;
+          if (f > 0) lo = mid;
+          else hi = mid;
+        }
+        return 0.5 * (lo + hi);
+      }
+
+      function sdUnevenCapsule(px, py, r1, r2, h) {
+        const ax = Math.abs(px);
+        const b = (r1 - r2) / h;
+        const a = Math.sqrt(Math.max(1e-6, 1.0 - b * b));
+        const k = -ax * b + py * a;
+        if (k < 0.0) return Math.hypot(ax, py) - r1;
+        if (k > a * h) return Math.hypot(ax, py - h) - r2;
+        return ax * a + py * b - r1;
+      }
+
+      function angleToStemChar(dr, dc) {
+        const a = ((Math.atan2(dr * ASPECT, dc) % Math.PI) + Math.PI) % Math.PI;
+        if (a < 0.34 || a > Math.PI - 0.34) return "-";
+        if (a < 1.18) return "\\";
+        if (a < 1.96) return "|";
+        return "/";
+      }
+
+      function cubicPt(p0, p1, p2, p3, u) {
+        const inv = 1 - u;
+        const inv2 = inv * inv;
+        const u2 = u * u;
+        return [
+          inv2 * inv * p0[0] + 3 * inv2 * u * p1[0] + 3 * inv * u2 * p2[0] + u2 * u * p3[0],
+          inv2 * inv * p0[1] + 3 * inv2 * u * p1[1] + 3 * inv * u2 * p2[1] + u2 * u * p3[1],
+        ];
+      }
+
+      const segmenter = typeof Intl !== "undefined" && Intl.Segmenter
+        ? new Intl.Segmenter("th", { granularity: "grapheme" })
+        : null;
+
+      function graphemeSplit(str) {
+        return segmenter
+          ? Array.from(segmenter.segment(str), (s) => s.segment)
+          : Array.from(str);
+      }
+
+      const measureCtx = document.createElement("canvas").getContext("2d");
+      const BASE_CELL_W = 10;
+      const BASE_CELL_H = BASE_CELL_W * ASPECT;
+      const BASE_FONT_SIZE = Math.round(BASE_CELL_H * 0.88);
+
+      function measureVisLen(str) {
+        measureCtx.font = `${BASE_FONT_SIZE}px ${FONT_STACK}`;
+        return Math.max(1, Math.ceil(measureCtx.measureText(str).width / BASE_CELL_W));
+      }
+
+      // ---------------- สร้างกริด & สมการหัวใจ (44x90) ----------------
+      const HN = H_H * H_W;
+      const rngHeartBase = mulberry32(42);
+      const RND = new Float32Array(HN);
+      for (let i = 0; i < HN; i++) RND[i] = rngHeartBase();
+
+      const S_MAP = new Float32Array(HN);
+      for (let r = 0; r < H_H; r++) {
+        const yy = 1.375 - (r / (H_H - 1)) * 2.52;
+        for (let c = 0; c < H_W; c++) {
+          const xx = (c / (H_W - 1)) * 2.70 - 1.35;
+          S_MAP[r * H_W + c] = heartScaleAtNorm(xx, yy);
+        }
+      }
+
+      const PHRASE_CORE = new Float32Array(HN);
+      const PHRASE_LUM = new Float32Array(HN);
+      const PHRASE_DIM = new Float32Array(HN);
+      const PHRASE_BOX = new Uint8Array(HN);
+
+      function putGlyph(ch, rTop, cLeft) {
+        const rows = GLYPHS[ch];
+        for (let dr = 0; dr < rows.length; dr++) {
+          const line = rows[dr];
+          for (let dc = 0; dc < line.length; dc++) {
+            if (line[dc] === "#") {
+              const rr = rTop + dr;
+              const cc = cLeft + dc;
+              if (rr >= 0 && rr < H_H && cc >= 0 && cc < H_W) {
+                PHRASE_CORE[rr * H_W + cc] = 1.0;
+              }
+            }
+          }
+        }
+      }
+
+      (function buildPhrase() {
+        const line1 = [["I", 10, 5], ["l", 10, 2], ["o", 13, 2], ["v", 13, 2], ["e", 13, 0]];
+        const w1 = line1.reduce((s, [ch, , gap]) => s + GLYPHS[ch][0].length + gap, 0);
+        let c1 = Math.floor((H_W - w1) / 2);
+        for (const [ch, rt, gap] of line1) {
+          putGlyph(ch, rt, c1);
+          c1 += GLYPHS[ch][0].length + gap;
+        }
+        const line2 = [["y", 22, 2], ["o", 22, 2], ["u", 22, 0]];
+        const w2 = line2.reduce((s, [ch, , gap]) => s + GLYPHS[ch][0].length + gap, 0);
+        let c2 = Math.floor((H_W - w2) / 2);
+        for (const [ch, rt, gap] of line2) {
+          putGlyph(ch, rt, c2);
+          c2 += GLYPHS[ch][0].length + gap;
+        }
+
+        const soft = new Float32Array(HN);
+        for (let r = 0; r < H_H; r++) {
+          for (let c = 0; c < H_W; c++) {
+            const k = r * H_W + c;
+            if (PHRASE_CORE[k] > 0) {
+              if (c + 1 < H_W) soft[k + 1] = Math.max(soft[k + 1], 0.34);
+              if (c - 1 >= 0) soft[k - 1] = Math.max(soft[k - 1], 0.34);
+              if (r + 1 < H_H) soft[k + H_W] = Math.max(soft[k + H_W], 0.22);
+              if (r - 1 >= 0) soft[k - H_W] = Math.max(soft[k - H_W], 0.22);
+            }
+          }
+        }
+        for (let i = 0; i < HN; i++) PHRASE_LUM[i] = PHRASE_CORE[i] > 0 ? 1.0 : soft[i];
+
+        for (let r = 0; r < H_H; r++) {
+          for (let c = 0; c < H_W; c++) {
+            if (PHRASE_CORE[r * H_W + c] <= 0) continue;
+            for (let dr = -2; dr <= 2; dr++) {
+              const rr = r + dr;
+              if (rr < 0 || rr >= H_H) continue;
+              for (let dc = -5; dc <= 5; dc++) {
+                const cc = c + dc;
+                if (cc < 0 || cc >= H_W) continue;
+                const w = Math.exp(-((dr / 1.7) * (dr / 1.7) + (dc / 3.8) * (dc / 3.8)));
+                const idx = rr * H_W + cc;
+                if (w > PHRASE_DIM[idx]) PHRASE_DIM[idx] = w;
+              }
+            }
+          }
+        }
+        for (let r = 9; r < 21; r++) for (let c = 15; c < 74; c++) PHRASE_BOX[r * H_W + c] = 1;
+        for (let r = 21; r < 34; r++) for (let c = 25; c < 64; c++) PHRASE_BOX[r * H_W + c] = 1;
+      })();
+
+      const PARTICLES = (() => {
+        const rng = mulberry32(7);
+        const corePts = [], haloPts = [];
+        for (let r = 0; r < H_H; r++) {
+          for (let c = 0; c < H_W; c++) {
+            const k = r * H_W + c;
+            if (PHRASE_CORE[k] > 0) corePts.push([r, c]);
+            else if (PHRASE_LUM[k] > 0.05) haloPts.push([r, c]);
+          }
+        }
+        for (let i = haloPts.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [haloPts[i], haloPts[j]] = [haloPts[j], haloPts[i]];
+        }
+        const src = corePts.concat(haloPts.slice(0, Math.min(haloPts.length, 280)));
+        const dst = [];
+        for (let r = 0; r < H_H; r++) {
+          for (let c = 0; c < H_W; c++) {
+            const k = r * H_W + c;
+            const s = S_MAP[k];
+            if ((s >= 0.90 && s <= 1.04) || (s >= 0.42 && s <= 0.86 && RND[k] < 0.26)) dst.push([r, c]);
+          }
+        }
+        for (let i = dst.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [dst[i], dst[j]] = [dst[j], dst[i]];
+        }
+        const n = Math.max(src.length, dst.length);
+        return Array.from({ length: n }, (_, i) => {
+          const s0 = src[i < src.length ? i : Math.floor(rng() * src.length)];
+          const d0 = dst[i < dst.length ? i : Math.floor(rng() * dst.length)];
+          return {
+            r0: s0[0], c0: s0[1], r1: d0[0], c1: d0[1],
+            delay: 0.15 + rng() * 0.85,
+            swirl: (rng() < 0.5 ? -1 : 1) * (7 + rng() * 14),
+            b: 0.54 + rng() * 0.42,
+            extra: i >= src.length ? 1 : 0,
+            idxNorm: i / n,
+          };
+        });
+      })();
+
+      function initWordPlacements(rawInput) {
+        const rng = mulberry32(19);
+        const occupied = new Uint8Array(PHRASE_BOX);
+        const trimmed = (rawInput || "").trim();
+        const items = trimmed ? trimmed.split(",").map((s) => s.trim()).filter((s) => s.length > 0) : [];
+        const sourceList = items.length > 0 ? items : [LOCKED_FIRST_TEXT];
+        const raw = [];
+
+        function findBestSpot(word, sLimit) {
+          const visLen = measureVisLen(word);
+          if (visLen > H_W - 4) return null;
+          const candidates = [];
+          for (let r = 4; r < H_H - 5; r++) {
+            for (let c = 2; c <= H_W - visLen - 2; c++) {
+              let blocked = false, sMax = 0, sSum = 0;
+              for (let j = 0; j < visLen; j++) {
+                const k = r * H_W + (c + j);
+                if (occupied[k]) { blocked = true; break; }
+                const sv = S_MAP[k];
+                if (sv > sMax) sMax = sv;
+                sSum += sv;
+              }
+              if (!blocked && sMax <= sLimit) {
+                candidates.push([Math.abs(sSum / visLen - 0.84) + rng() * 0.30, r, c, visLen]);
+              }
+            }
+          }
+          if (candidates.length === 0) return null;
+          candidates.sort((a, b) => a[0] - b[0]);
+          const pick = candidates[Math.floor(rng() * Math.min(candidates.length, 5))];
+          return { r: pick[1], c: pick[2], visLen: pick[3], word };
+        }
+
+        function markOccupied(spot) {
+          for (let rr = Math.max(0, spot.r - 1); rr < Math.min(H_H, spot.r + 2); rr++) {
+            for (let cc = Math.max(0, spot.c - 1); cc < Math.min(H_W, spot.c + spot.visLen + 1); cc++) {
+              occupied[rr * H_W + cc] = 1;
+            }
+          }
+        }
+
+        let miss = 0, idx = 0;
+        while (raw.length < 40 && miss < sourceList.length) {
+          const w = sourceList[idx++ % sourceList.length];
+          let spot = findBestSpot(w, 1.03) || findBestSpot(w, 1.18);
+          if (spot) { raw.push(spot); markOccupied(spot); miss = 0; }
+          else miss++;
+        }
+        if (raw.length === 0) {
+          const gs = graphemeSplit(sourceList[0]);
+          const clipped = gs.slice(0, Math.min(gs.length, 48)).join("");
+          const vl = Math.min(H_W - 4, measureVisLen(clipped));
+          raw.push({ r: 6, c: Math.max(2, Math.floor((H_W - vl) / 2)), visLen: vl, word: clipped });
+        }
+        for (let i = raw.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [raw[i], raw[j]] = [raw[j], raw[i]];
+        }
+        const total = Math.max(raw.length, 1);
+        return raw.map((item, i) => ({
+          ...item,
+          graphemes: graphemeSplit(item.word),
+          appearAt: (i / total) * 0.80,
+        }));
+      }
+
+      let PLACEMENTS = initWordPlacements(LOCKED_FIRST_TEXT);
+
+      const HEART_SPARKS = (() => {
+        const rng = mulberry32(99);
+        return Array.from({ length: 20 }, (_, i) => {
+          const a = (i / 20) * Math.PI * 2 + (rng() - 0.5) * 0.28;
+          const x = (16 * Math.pow(Math.sin(a), 3)) / 16;
+          const y = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 15;
+          const rad = 1.08 + rng() * 0.16;
+          return {
+            nx: x * rad,
+            ny: y * rad + 0.08,
+            size: 0.65 + rng() * 1.10,
+            phase: rng() * Math.PI * 2,
+            speed: 0.72 + rng() * 0.95,
+          };
+        });
+      })();
+
+      // ---------------- Canvas & Unified ASCII Viewport ----------------
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+
+      const glowSrc = document.createElement("canvas");
+      const glowSrcCtx = glowSrc.getContext("2d");
+      const bloomMid = document.createElement("canvas");
+      const bloomMidCtx = bloomMid.getContext("2d");
+      const bloomWide = document.createElement("canvas");
+      const bloomWideCtx = bloomWide.getContext("2d");
+
+      let dpr = 1;
+      let cellW = 10, cellH = 18, fontSize = 15;
+      let canvasW = 1280, canvasH = 720;
+      let VW = 0, VH = 0, VN = 0;
+      let heartOffC = 0, heartOffR = 0;
+      let gridOriginX = 0, gridOriginY = 0;
+      let topRow = 0, botRow = 0, leftCol = 0, rightCol = 0;
+
+      const heartLum = new Float32Array(HN);
+      const heartRGB = new Uint8ClampedArray(HN * 3);
+      const heartScram = new Uint8Array(HN);
+      const heartCrisp = new Float32Array(HN);
+      const placedWordsDraw = [];
+
+      let gardenLum = new Float32Array(0);
+      let gardenRGB = new Uint8ClampedArray(0);
+      let gardenChar = [];
+      let gardenCrisp = new Float32Array(0);
+      let gardenScram = new Uint8Array(0);
+      let gardenPrio = new Uint8Array(0);
+
+      let swayGroups = [];
+      let stems = [];
+      let flowers = [];
+      let tulips = [];
+      let buds = [];
+      let leaves = [];
+      let fallingPetals = [];
+
+      function heartScaleAtGrid(gr, gc) {
+        const hc = gc - heartOffC;
+        const hr = gr - heartOffR;
+        const xx = (hc / (H_W - 1)) * 2.70 - 1.35;
+        const yy = 1.375 - (hr / (H_H - 1)) * 2.52;
+        return heartScaleAtNorm(xx, yy);
+      }
+
+      function isCircleClearOfHeart(cr, cc, radCols, marginS) {
+        if (heartScaleAtGrid(cr, cc) < marginS) return false;
+        const n = 16;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          const gc = cc + Math.cos(a) * radCols * 1.03;
+          const gr = cr + Math.sin(a) * ((radCols * 1.03) / ASPECT);
+          if (heartScaleAtGrid(gr, gc) < marginS) return false;
+        }
+        return true;
+      }
+
+      function isClearOfPlaced(cr, cc, radCols, gapFactor) {
+        for (let i = 0; i < flowers.length; i++) {
+          const o = flowers[i];
+          const d = Math.hypot(cc - o.c, (cr - o.r) * ASPECT);
+          if (d < (radCols + o.R) * gapFactor) return false;
+        }
+        for (let i = 0; i < tulips.length; i++) {
+          const o = tulips[i];
+          const midR = o.r + (Math.sin(o.ang) * o.L * 0.50) / ASPECT;
+          const midC = o.c + Math.cos(o.ang) * o.L * 0.50;
+          const d = Math.hypot(cc - midC, (cr - midR) * ASPECT);
+          if (d < (radCols + o.L * 0.46) * gapFactor) return false;
+        }
+        return true;
+      }
+
+      function fitBlossom(cr, cc, wantR, minR, gapFactor) {
+        const scales = [1.0, 0.90, 0.80, 0.72, 0.64];
+        for (let i = 0; i < scales.length; i++) {
+          const R = wantR * scales[i];
+          if (R < minR) continue;
+          if (isCircleClearOfHeart(cr, cc, R, 1.06) && isClearOfPlaced(cr, cc, R, gapFactor)) {
+            return R;
+          }
+        }
+        return 0;
+      }
+
+      function addStem(p0, p1, p2, p3, groupIdx, delay) {
+        const idx = stems.length;
+        stems.push({ p0, p1, p2, p3, groupIdx, delay });
+        return idx;
+      }
+
+      function addLeafOnStem(stemIdx, u, side, len, wid, delay) {
+        const st = stems[stemIdx];
+        const pt = cubicPt(st.p0, st.p1, st.p2, st.p3, u);
+        const pt2 = cubicPt(st.p0, st.p1, st.p2, st.p3, Math.min(1, u + 0.04));
+        const tang = Math.atan2((pt2[0] - pt[0]) * ASPECT, pt2[1] - pt[1]);
+        const ang = tang + side * (0.68 + (len > 9 ? 0.08 : 0.14));
+        leaves.push({ r: pt[0], c: pt[1], ang, len, wid, groupIdx: st.groupIdx, delay });
+      }
+
+      function addBudOnBranch(parentStemIdx, u, dirAng, stemLen, budH, delay) {
+        const pst = stems[parentStemIdx];
+        const base = cubicPt(pst.p0, pst.p1, pst.p2, pst.p3, u);
+        const tipR = base[0] + (Math.sin(dirAng) * stemLen) / ASPECT;
+        const tipC = base[1] + Math.cos(dirAng) * stemLen;
+        if (heartScaleAtGrid(tipR, tipC) < 1.07) return;
+        const midR = (base[0] + tipR) * 0.5 - 1.0 / ASPECT;
+        const midC = (base[1] + tipC) * 0.5 + Math.cos(dirAng + 0.4) * (stemLen * 0.22);
+        addStem(base, [midR, midC], [tipR - (Math.sin(dirAng) * 1.4) / ASPECT, tipC - Math.cos(dirAng) * 1.4], [tipR, tipC], pst.groupIdx, delay - 0.08);
+        buds.push({ r: tipR, c: tipC, ang: dirAng, h: budH, w: budH * 0.60, groupIdx: pst.groupIdx, delay });
+      }
+
+      function addTulipWithStem(anchorPt, baseR, baseC, L, ang, groupIdx, delay, stemDelay, seed) {
+        const midR = baseR + (Math.sin(ang) * L * 0.48) / ASPECT;
+        const midC = baseC + Math.cos(ang) * L * 0.48;
+        if (!isCircleClearOfHeart(midR, midC, L * 0.48, 1.06)) return -1;
+        if (!isClearOfPlaced(midR, midC, L * 0.44, 0.88)) return -1;
+
+        const ctrl1 = [anchorPt[0] + (baseR - anchorPt[0]) * 0.45, anchorPt[1] + (baseC - anchorPt[1]) * 0.22];
+        const ctrl2 = [baseR - (Math.sin(ang) * L * 0.52) / ASPECT, baseC - Math.cos(ang) * L * 0.52];
+        const sIdx = addStem(anchorPt, ctrl1, ctrl2, [baseR, baseC], groupIdx, stemDelay);
+        tulips.push({ r: baseR, c: baseC, L, ang, groupIdx, delay, seed, phase: (seed % 628) / 100 });
+        return sIdx;
+      }
+
+      function addBlossomWithStem(anchorPt, cr, cc, wantR, minR, kind, rot, groupIdx, delay, stemDelay, seed) {
+        const R = fitBlossom(cr, cc, wantR, minR, 0.88);
+        if (R <= 0) return -1;
+        const dir = Math.atan2((cr - anchorPt[0]) * ASPECT, cc - anchorPt[1]);
+        const ctrl1 = [
+          anchorPt[0] + (cr - anchorPt[0]) * 0.42 + (Math.cos(dir) * 2.2) / ASPECT,
+          anchorPt[1] + (cc - anchorPt[1]) * 0.30 - Math.sin(dir) * 3.0,
+        ];
+        const ctrl2 = [anchorPt[0] + (cr - anchorPt[0]) * 0.78, anchorPt[1] + (cc - anchorPt[1]) * 0.76];
+        const sIdx = addStem(anchorPt, ctrl1, ctrl2, [cr, cc], groupIdx, stemDelay);
+        flowers.push({ r: cr, c: cc, R, kind, nPetals: 5, rot, groupIdx, delay, seed, phase: (seed % 628) / 100 });
+        return sIdx;
+      }
+
+      function buildGarden() {
+        const rng = mulberry32(2026);
+        const visW = Math.max(40, rightCol - leftCol);
+        const visH = Math.max(30, botRow - topRow);
+        const sideL = Math.max(0, heartOffC - leftCol);
+        const sideR = Math.max(0, rightCol - (heartOffC + H_W));
+        const topSpace = Math.max(0, heartOffR - topRow);
+        const midC = leftCol + visW * 0.5;
+        const isTabletLike = Math.min(canvasW, canvasH) >= 600 && (sideL < 28 || sideR < 28);
+
+        swayGroups = [];
+        stems = [];
+        flowers = [];
+        tulips = [];
+        buds = [];
+        leaves = [];
+
+        if (sideL >= 28 && sideR >= 28) {
+          // ============ โหมดจอกว้าง (คอม / iPad แนวนอนกว้าง) ============
+          const sideScale = clamp(Math.min(sideL, sideR) / 48, 0.62, 1.0);
+          const gL = swayGroups.push({ anchorR: topRow + 0.5, anchorC: leftCol + 2, span: Math.max(34, visH * 0.85), amp: 1.15, phase: 0.2 }) - 1;
+          const gR = swayGroups.push({ anchorR: topRow + 0.5, anchorC: rightCol - 2, span: Math.max(34, visH * 0.85), amp: 1.15, phase: 2.1 }) - 1;
+
+          const archL = addStem([topRow + 1.0, leftCol - 1], [topRow + 3.6, leftCol + sideL * 0.45], [topRow + 1.6, heartOffC + 8], [topRow + 2.4, heartOffC + 28], gL, 0.0);
+          const archR = addStem([topRow + 1.0, rightCol + 1], [topRow + 3.8, rightCol - sideR * 0.45], [topRow + 1.4, heartOffC + H_W - 8], [topRow + 2.4, heartOffC + H_W - 28], gR, 0.0);
+          addLeafOnStem(archL, 0.28,  1, 9.5 * sideScale, 3.6 * sideScale, 0.14);
+          addLeafOnStem(archL, 0.54,  1, 8.5 * sideScale, 3.2 * sideScale, 0.20);
+          addLeafOnStem(archR, 0.28, -1, 9.5 * sideScale, 3.6 * sideScale, 0.14);
+          addLeafOnStem(archR, 0.54, -1, 8.5 * sideScale, 3.2 * sideScale, 0.20);
+
+          const sL1 = addBlossomWithStem(
+            [topRow + 1.2, leftCol + 1],
+            topRow + visH * 0.28, leftCol + Math.min(31, sideL * 0.62),
+            Math.min(15.6, sideL * 0.36, visH * 0.28), 7.4,
+            "sakura", -Math.PI / 2 + 0.14, gL, 0.16, 0.04, 101
+          );
+          if (sL1 >= 0) {
+            addLeafOnStem(sL1, 0.36, -1, 10.5 * sideScale, 4.0 * sideScale, 0.18);
+            addLeafOnStem(sL1, 0.55,  1, 10.0 * sideScale, 3.8 * sideScale, 0.22);
+            addBudOnBranch(sL1, 0.24, 0.18, 8.0 * sideScale, 5.8 * sideScale, 0.28);
+          }
+
+          const tL = addTulipWithStem(
+            [topRow + visH * 0.36, leftCol - 1],
+            topRow + visH * 0.54, leftCol + Math.min(11, sideL * 0.20),
+            Math.min(16.5, sideL * 0.38), 0.52,
+            gL, 0.32, 0.16, 102
+          );
+          if (tL >= 0) {
+            addLeafOnStem(tL, 0.42,  1, 9.0 * sideScale, 3.4 * sideScale, 0.28);
+          }
+
+          const sL2 = addBlossomWithStem(
+            [botRow + 1, leftCol + sideL * 0.46],
+            topRow + visH * 0.74, leftCol + sideL * 0.90,
+            Math.min(13.2, visH * 0.25), 7.0,
+            "doubleRose", -Math.PI / 2 + 0.42, gL, 0.42, 0.24, 103
+          );
+          if (sL2 >= 0) {
+            addLeafOnStem(sL2, 0.32, -1, 9.8 * sideScale, 3.7 * sideScale, 0.34);
+            addBudOnBranch(sL2, 0.45, -1.15, 7.2 * sideScale, 5.5 * sideScale, 0.46);
+          }
+
+          const sL3 = addBlossomWithStem(
+            [botRow + 1, leftCol + 6],
+            topRow + visH * 0.87, leftCol + Math.min(20, sideL * 0.40),
+            Math.min(10.0, sideL * 0.24), 6.2,
+            "sakura", -Math.PI / 2 - 0.30, gL, 0.52, 0.32, 104
+          );
+          if (sL3 >= 0) addLeafOnStem(sL3, 0.48, 1, 8.0 * sideScale, 3.0 * sideScale, 0.44);
+
+          const sR1 = addBlossomWithStem(
+            [topRow + 1.2, rightCol - 1],
+            topRow + visH * 0.30, rightCol - Math.min(31, sideR * 0.62),
+            Math.min(15.6, sideR * 0.36, visH * 0.28), 7.4,
+            "doubleRose", -Math.PI / 2 - 0.22, gR, 0.18, 0.05, 201
+          );
+          if (sR1 >= 0) {
+            addLeafOnStem(sR1, 0.36,  1, 10.5 * sideScale, 4.0 * sideScale, 0.18);
+            addLeafOnStem(sR1, 0.55, -1, 10.0 * sideScale, 3.8 * sideScale, 0.22);
+            addBudOnBranch(sR1, 0.26, Math.PI - 0.18, 8.0 * sideScale, 5.8 * sideScale, 0.30);
+          }
+
+          const tR = addTulipWithStem(
+            [topRow + visH * 0.38, rightCol + 1],
+            topRow + visH * 0.56, rightCol - Math.min(11, sideR * 0.20),
+            Math.min(16.5, sideR * 0.38), Math.PI - 0.54,
+            gR, 0.34, 0.18, 202
+          );
+          if (tR >= 0) addLeafOnStem(tR, 0.42, -1, 9.0 * sideScale, 3.4 * sideScale, 0.28);
+
+          const sR2 = addBlossomWithStem(
+            [botRow + 1, rightCol - sideR * 0.46],
+            topRow + visH * 0.74, rightCol - sideR * 0.90,
+            Math.min(13.2, visH * 0.25), 7.0,
+            "sakura", -Math.PI / 2 - 0.38, gR, 0.44, 0.26, 203
+          );
+          if (sR2 >= 0) {
+            addLeafOnStem(sR2, 0.32, 1, 9.8 * sideScale, 3.7 * sideScale, 0.34);
+            addBudOnBranch(sR2, 0.45, Math.PI + 1.15, 7.2 * sideScale, 5.5 * sideScale, 0.48);
+          }
+
+          const sR3 = addBlossomWithStem(
+            [botRow + 1, rightCol - 6],
+            topRow + visH * 0.87, rightCol - Math.min(20, sideR * 0.40),
+            Math.min(10.0, sideR * 0.24), 6.2,
+            "sakura", -Math.PI / 2 + 0.28, gR, 0.54, 0.34, 204
+          );
+          if (sR3 >= 0) addLeafOnStem(sR3, 0.48, -1, 8.0 * sideScale, 3.0 * sideScale, 0.44);
+
+          const gT = swayGroups.push({ anchorR: topRow, anchorC: midC, span: 18, amp: 0.5, phase: 1.3 }) - 1;
+          const notchR = topRow + 4.8;
+          if (heartScaleAtGrid(notchR + 3, midC) >= 1.09) {
+            const sn = addStem([topRow - 0.2, midC], [topRow + 2.0, midC - 1.5], [notchR - 1.5, midC + 0.8], [notchR, midC], gT, 0.25);
+            buds.push({ r: notchR, c: midC, ang: Math.PI / 2, h: 5.6, w: 3.5, groupIdx: gT, delay: 0.42 });
+            addLeafOnStem(sn, 0.45, -1, 6.0, 2.2, 0.36);
+            addLeafOnStem(sn, 0.45,  1, 6.0, 2.2, 0.36);
+          }
+
+        } else if (topSpace >= 12) {
+          // ============ โหมดจอแนวตั้ง (มือถือ & iPad แนวตั้ง) ============
+          const gTop = swayGroups.push({ anchorR: topRow + 0.5, anchorC: midC, span: 28, amp: 0.95, phase: 0.3 }) - 1;
+          const gBL = swayGroups.push({ anchorR: botRow + 0.5, anchorC: leftCol + 4, span: 28, amp: 0.9, phase: 1.8 }) - 1;
+          const gBR = swayGroups.push({ anchorR: botRow + 0.5, anchorC: rightCol - 4, span: 28, amp: 0.9, phase: 3.0 }) - 1;
+
+          const topArchL = addStem([topRow + 0.8, leftCol - 1], [topRow + 3.8, leftCol + visW * 0.22], [topRow + 1.6, midC - 12], [topRow + 2.8, midC], gTop, 0.0);
+          const topArchR = addStem([topRow + 0.8, rightCol + 1], [topRow + 3.8, rightCol - visW * 0.22], [topRow + 1.6, midC + 12], [topRow + 2.8, midC], gTop, 0.0);
+          addLeafOnStem(topArchL, 0.35,  1, 8.2, 3.1, 0.14);
+          addLeafOnStem(topArchR, 0.35, -1, 8.2, 3.1, 0.14);
+
+          const st1 = addBlossomWithStem(
+            [topRow + 0.8, midC],
+            topRow + topSpace * 0.46, midC,
+            Math.min(14.5, topSpace * 0.52 * ASPECT * 0.72), 6.8,
+            "sakura", -Math.PI / 2, gTop, 0.14, 0.04, 301
+          );
+          if (st1 >= 0) {
+            addLeafOnStem(st1, 0.32, -1, 8.0, 3.0, 0.18);
+            addLeafOnStem(st1, 0.32,  1, 8.0, 3.0, 0.18);
+          }
+
+          const st2 = addBlossomWithStem(
+            [topRow + 1.2, leftCol + 6],
+            topRow + topSpace * 0.56, leftCol + visW * 0.19,
+            Math.min(12.2, visW * 0.155), 6.4,
+            "doubleRose", -Math.PI / 2 + 0.3, gTop, 0.26, 0.10, 302
+          );
+          if (st2 >= 0) addBudOnBranch(st2, 0.44, 1.05, 6.8, 5.2, 0.36);
+
+          const ttR = addTulipWithStem(
+            [topRow + 1.2, rightCol - 6],
+            topRow + topSpace * 0.38, rightCol - visW * 0.13,
+            Math.min(15.5, visW * 0.185), Math.PI * 0.70,
+            gTop, 0.28, 0.12, 303
+          );
+          if (ttR >= 0) addLeafOnStem(ttR, 0.44, -1, 8.0, 3.0, 0.26);
+
+          const botDrop = Math.min(18, Math.max(10, topSpace * 0.52));
+          const sbL = addBlossomWithStem(
+            [botRow + 0.8, leftCol + 6],
+            botRow - botDrop, leftCol + visW * 0.23,
+            Math.min(12.8, visW * 0.165), 6.6,
+            "sakura", -Math.PI / 2 + 0.22, gBL, 0.38, 0.20, 304
+          );
+          if (sbL >= 0) {
+            addLeafOnStem(sbL, 0.36, 1, 8.5, 3.2, 0.28);
+            addBudOnBranch(sbL, 0.40, -0.58, 7.2, 5.4, 0.44);
+          }
+
+          const sbR = addBlossomWithStem(
+            [botRow + 0.8, rightCol - 6],
+            botRow - botDrop, rightCol - visW * 0.23,
+            Math.min(12.8, visW * 0.165), 6.6,
+            "doubleRose", -Math.PI / 2 - 0.22, gBR, 0.40, 0.22, 305
+          );
+          if (sbR >= 0) {
+            addLeafOnStem(sbR, 0.36, -1, 8.5, 3.2, 0.28);
+            addBudOnBranch(sbR, 0.40, Math.PI + 0.58, 7.2, 5.4, 0.46);
+          }
+
+        } else {
+          // ============ โหมดจอค่อนข้างจัตุรัส (iPad 4:3 / โน้ตบุ๊กสั้น) ============
+          const gL = swayGroups.push({ anchorR: topRow + 0.5, anchorC: leftCol + 2, span: visH * 0.78, amp: 0.9, phase: 0.4 }) - 1;
+          const gR = swayGroups.push({ anchorR: topRow + 0.5, anchorC: rightCol - 2, span: visH * 0.78, amp: 0.9, phase: 2.2 }) - 1;
+          const gT = swayGroups.push({ anchorR: topRow + 0.5, anchorC: midC, span: 18, amp: 0.55, phase: 1.1 }) - 1;
+
+          const topArch = addStem([topRow + 0.8, leftCol + 2], [topRow + 2.8, midC - 16], [topRow + 2.8, midC + 16], [topRow + 0.8, rightCol - 2], gT, 0.0);
+          addLeafOnStem(topArch, 0.28, 1, 7.2, 2.7, 0.14);
+          addLeafOnStem(topArch, 0.72, -1, 7.2, 2.7, 0.14);
+
+          const sLT = addBlossomWithStem([topRow + 0.8, leftCol + 2], topRow + visH * 0.24, leftCol + Math.max(sideL * 0.68, 10), Math.min(12.0, Math.max(sideL * 0.52, 7.2)), 6.2, "sakura", -Math.PI / 2 + 0.2, gL, 0.16, 0.05, 401);
+          if (sLT >= 0) addLeafOnStem(sLT, 0.40, 1, 7.8, 2.9, 0.20);
+          const sLB = addBlossomWithStem([botRow + 0.8, leftCol + 6], topRow + visH * 0.78, leftCol + Math.max(sideL * 0.88, 18), Math.min(12.6, visH * 0.25), 6.6, "doubleRose", -Math.PI / 2 + 0.35, gL, 0.34, 0.18, 402);
+          if (sLB >= 0) addBudOnBranch(sLB, 0.46, -0.7, 6.8, 5.2, 0.40);
+
+          const sRT = addBlossomWithStem([topRow + 0.8, rightCol - 2], topRow + visH * 0.24, rightCol - Math.max(sideR * 0.68, 10), Math.min(12.0, Math.max(sideR * 0.52, 7.2)), 6.2, "doubleRose", -Math.PI / 2 - 0.2, gR, 0.18, 0.06, 403);
+          if (sRT >= 0) addLeafOnStem(sRT, 0.40, -1, 7.8, 2.9, 0.20);
+          const sRB = addBlossomWithStem([botRow + 0.8, rightCol - 6], topRow + visH * 0.78, rightCol - Math.max(sideR * 0.88, 18), Math.min(12.6, visH * 0.25), 6.6, "sakura", -Math.PI / 2 - 0.35, gR, 0.36, 0.20, 404);
+          if (sRB >= 0) addBudOnBranch(sRB, 0.46, Math.PI + 0.7, 6.8, 5.2, 0.42);
+        }
+
+        const petalCount = isTabletLike ? Math.round(clamp(visW * 0.18, 18, 30)) : Math.round(clamp(visW * 0.16, 14, 28));
+        fallingPetals = Array.from({ length: petalCount }, () => ({
+          r: topRow + rng() * visH,
+          c: leftCol + rng() * visW,
+          vy: 1.0 + rng() * 1.5,
+          vx: (rng() - 0.5) * 0.6,
+          freq: 0.6 + rng() * 0.8,
+          amp: 0.6 + rng() * 1.1,
+          phase: rng() * Math.PI * 2,
+          char: PETAL_CHARS[Math.floor(rng() * PETAL_CHARS.length)],
+          lum: 0.36 + rng() * 0.38,
+          col: 0.50 + rng() * 0.46,
+        }));
+      }
+
+      function resize() {
+        const vv = window.visualViewport;
+        canvasW = Math.max(260, Math.round(vv ? vv.width : window.innerWidth));
+        canvasH = Math.max(220, Math.round(vv ? vv.height : window.innerHeight));
+
+        const minSide = Math.min(canvasW, canvasH);
+        const isPhone = minSide < 600;
+        const isTablet = !isPhone && Math.max(canvasW, canvasH) <= 1366;
+
+        const wRatio = isPhone ? 0.94 : isTablet ? 0.88 : 0.92;
+        const hRatio = isPhone ? 0.74 : isTablet ? 0.76 : 0.78;
+        const maxCellW = isPhone ? 10.5 : isTablet ? 12.2 : 13.5;
+
+        const cwByW = (canvasW * wRatio) / H_W;
+        const cwByH = (canvasH * hRatio) / (H_H * ASPECT);
+        cellW = Math.max(3.2, Math.min(cwByW, cwByH, maxCellW));
+        cellH = cellW * ASPECT;
+        fontSize = Math.max(6, Math.round(cellH * 0.88));
+
+        const nextVW = Math.max(H_W, Math.ceil(canvasW / cellW) + 2);
+        const nextVH = Math.max(H_H, Math.ceil(canvasH / cellH) + 2);
+
+        heartOffC = Math.floor((nextVW - H_W) / 2);
+        heartOffR = Math.floor((nextVH - H_H) / 2);
+
+        gridOriginX = canvasW * 0.5 - (heartOffC + H_W * 0.5) * cellW;
+        gridOriginY = canvasH * 0.5 - (heartOffR + H_H * 0.5) * cellH;
+
+        topRow = Math.max(0, -gridOriginY / cellH);
+        botRow = Math.min(nextVH, (canvasH - gridOriginY) / cellH);
+        leftCol = Math.max(0, -gridOriginX / cellW);
+        rightCol = Math.min(nextVW, (canvasW - gridOriginX) / cellW);
+
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(canvasW * dpr);
+        canvas.height = Math.round(canvasH * dpr);
+        canvas.style.width = `${canvasW}px`;
+        canvas.style.height = `${canvasH}px`;
+
+        glowSrc.width = Math.max(4, Math.round(canvasW * 0.30));
+        glowSrc.height = Math.max(4, Math.round(canvasH * 0.30));
+        bloomMid.width = Math.max(4, Math.round(canvasW * 0.15));
+        bloomMid.height = Math.max(4, Math.round(canvasH * 0.15));
+        bloomWide.width = Math.max(4, Math.round(canvasW * 0.075));
+        bloomWide.height = Math.max(4, Math.round(canvasH * 0.075));
+
+        if (nextVW !== VW || nextVH !== VH) {
+          VW = nextVW;
+          VH = nextVH;
+          VN = VW * VH;
+          gardenLum = new Float32Array(VN);
+          gardenRGB = new Uint8ClampedArray(VN * 3);
+          gardenChar = new Array(VN);
+          gardenCrisp = new Float32Array(VN);
+          gardenScram = new Uint8Array(VN);
+          gardenPrio = new Uint8Array(VN);
+        }
+        buildGarden();
+      }
+
+      window.addEventListener("resize", resize);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", resize);
+      }
+      resize();
+
+      // ---------------- ระบบวาดก้าน ใบ ตูม ทิวลิป และดอกไม้ SDF ----------------
+      function setGardenCell(ri, ci, lum, pal, colIdx, customChar, crisp, prio, isScram) {
+        if (ri < 0 || ri >= VH || ci < 0 || ci >= VW || lum <= 0.02) return;
+        const k = ri * VW + ci;
+        if (prio < gardenPrio[k]) return;
+        if (prio === gardenPrio[k] && lum <= gardenLum[k] * 0.96) return;
+
+        gardenPrio[k] = prio;
+        gardenLum[k] = lum;
+        gardenChar[k] = customChar;
+        gardenCrisp[k] = crisp;
+        gardenScram[k] = isScram ? 1 : 0;
+        sampleNamedPalette(pal, colIdx, gardenRGB, k * 3);
+      }
+
+      function dimUnderCell(ri, ci, factor, maxPrio) {
+        if (ri < 0 || ri >= VH || ci < 0 || ci >= VW) return;
+        const k = ri * VW + ci;
+        if (gardenPrio[k] > 0 && gardenPrio[k] <= maxPrio) {
+          gardenLum[k] *= factor;
+          gardenCrisp[k] *= factor;
+        }
+      }
+
+      // ใช้ความถี่ที่หาร TOTAL_HEART_DUR ลงตัว เพื่อให้การแกว่งของลมลูปไร้รอยต่อ
+      function swayOffset(r, c, groupIdx, cycleT) {
+        const g = swayGroups[groupIdx];
+        if (!g) return 0;
+        const dist = Math.hypot(c - g.anchorC, (r - g.anchorR) * ASPECT);
+        const k = Math.pow(clamp(dist / Math.max(18, g.span), 0, 1.35), 1.30);
+        const w1 = (Math.PI * 2 * 3) / TOTAL_HEART_DUR;
+        const w2 = (Math.PI * 2 * 6) / TOTAL_HEART_DUR;
+        return (
+          Math.sin(cycleT * w1 + g.phase) * g.amp * k +
+          Math.sin(cycleT * w2 + g.phase * 1.9 + r * 0.06) * g.amp * 0.16 * k
+        );
+      }
+
+      function drawStemCurve(st, cycleT, prog, loopFade) {
+        if (prog <= 0.01 || loopFade <= 0.01) return;
+        const s0 = [st.p0[0], st.p0[1] + swayOffset(st.p0[0], st.p0[1], st.groupIdx, cycleT)];
+        const s1 = [st.p1[0], st.p1[1] + swayOffset(st.p1[0], st.p1[1], st.groupIdx, cycleT)];
+        const s2 = [st.p2[0], st.p2[1] + swayOffset(st.p2[0], st.p2[1], st.groupIdx, cycleT)];
+        const s3 = [st.p3[0], st.p3[1] + swayOffset(st.p3[0], st.p3[1], st.groupIdx, cycleT)];
+
+        const lenEst =
+          Math.hypot(s1[1] - s0[1], (s1[0] - s0[0]) * ASPECT) +
+          Math.hypot(s2[1] - s1[1], (s2[0] - s1[0]) * ASPECT) +
+          Math.hypot(s3[1] - s2[1], (s3[0] - s2[0]) * ASPECT);
+        const steps = Math.max(24, Math.ceil(lenEst * 2.8));
+        let prev = s0;
+        for (let i = 1; i <= steps; i++) {
+          const u = i / steps;
+          if (u > prog) break;
+          const cur = cubicPt(s0, s1, s2, s3, u);
+          const ri = Math.round(cur[0]);
+          const ci = Math.round(cur[1]);
+          if (heartScaleAtGrid(ri, ci) >= 1.05) {
+            const ch = angleToStemChar(cur[0] - prev[0], cur[1] - prev[1]);
+            const fade = clamp((prog - u + 0.08) / 0.08, 0, 1) * loopFade;
+            setGardenCell(ri, ci, 0.56 * fade, PAL_LEAF, 0.54, ch, 0.22 * fade, 1, false);
+          }
+          prev = cur;
+        }
+      }
+
+      function drawLeaf(lf, cx, cy, alpha) {
+        if (alpha <= 0.02) return;
+        const L = lf.len * (0.35 + 0.65 * alpha);
+        const W = lf.wid * (0.35 + 0.65 * alpha);
+        const cosA = Math.cos(lf.ang), sinA = Math.sin(lf.ang);
+        const span = Math.ceil(L) + 2;
+        const r0 = Math.max(0, Math.floor(cy - span / ASPECT));
+        const r1 = Math.min(VH - 1, Math.ceil(cy + span / ASPECT));
+        const c0 = Math.max(0, Math.floor(cx - span));
+        const c1 = Math.min(VW - 1, Math.ceil(cx + span));
+        const midCh = angleToStemChar(sinA / ASPECT, cosA);
+
+        for (let r = r0; r <= r1; r++) {
+          const dy = (r - cy) * ASPECT;
+          for (let c = c0; c <= c1; c++) {
+            const dx = c - cx;
+            const u = dx * cosA + dy * sinA;
+            const v = -dx * sinA + dy * cosA;
+            const un = u / L;
+            if (un < -0.02 || un > 1.05) continue;
+            const hw = W * Math.sin(Math.pow(clamp(un, 0, 1), 0.72) * Math.PI);
+            const av = Math.abs(v);
+            if (av > hw + 0.78) continue;
+            if (heartScaleAtGrid(r, c) < 1.05) continue;
+
+            const dEdge = av - hw;
+            const isRim = dEdge > -0.78 && dEdge <= 0.58;
+            const isMid = av < 0.44 && un > 0.04 && un < 0.90;
+            const veinWave = Math.cos((un * 6.5 - av * 0.42) * Math.PI);
+            const isVein = !isRim && av > 0.55 && veinWave > 0.86;
+
+            let lum, col, ch = null, crisp = 0;
+            if (isRim) {
+              lum = 0.64 * alpha;
+              col = 0.86;
+              ch = dEdge > 0.15 ? "." : "+";
+              crisp = 0.36 * alpha;
+            } else if (isMid) {
+              lum = 0.54 * alpha;
+              col = 0.74;
+              ch = midCh;
+              crisp = 0.25 * alpha;
+            } else if (isVein) {
+              lum = 0.34 * alpha;
+              col = 0.52;
+              ch = ":";
+            } else {
+              lum = (0.18 + 0.14 * (1 - av / Math.max(0.5, hw))) * alpha;
+              col = 0.28 + 0.22 * un;
+              ch = lum > 0.25 ? "," : ".";
+            }
+            setGardenCell(r, c, lum, PAL_LEAF, col, ch, crisp, 2, false);
+          }
+        }
+      }
+
+      function drawBud(bd, cx, cy, alpha) {
+        if (alpha <= 0.02) return;
+        const h = bd.h * (0.4 + 0.6 * alpha);
+        const w = bd.w * (0.4 + 0.6 * alpha);
+        const cosA = Math.cos(bd.ang), sinA = Math.sin(bd.ang);
+        const span = Math.ceil(h * 1.2) + 2;
+        const r0 = Math.max(0, Math.floor(cy - span / ASPECT));
+        const r1 = Math.min(VH - 1, Math.ceil(cy + span / ASPECT));
+        const c0 = Math.max(0, Math.floor(cx - span));
+        const c1 = Math.min(VW - 1, Math.ceil(cx + span));
+
+        for (let r = r0; r <= r1; r++) {
+          const dy = (r - cy) * ASPECT;
+          for (let c = c0; c <= c1; c++) {
+            const dx = c - cx;
+            const u = dx * cosA + dy * sinA;
+            const v = -dx * sinA + dy * cosA;
+            if (heartScaleAtGrid(r, c) < 1.05) continue;
+
+            const dCalyx = sdUnevenCapsule(v, u + h * 0.05, w * 0.22, w * 0.44, h * 0.26);
+            if (dCalyx <= 0.55) {
+              const rim = Math.exp(-Math.pow(dCalyx / 0.58, 2));
+              setGardenCell(r, c, clamp((0.36 + 0.36 * rim) * alpha, 0, 1), PAL_LEAF, 0.38 + 0.48 * rim, null, rim * 0.30 * alpha, 3, false);
+              continue;
+            }
+            const dPetal = sdUnevenCapsule(v, u - h * 0.22, w * 0.42, w * 0.14, h * 0.62);
+            if (dPetal <= 0.72) {
+              const rim = Math.exp(-Math.pow(dPetal / 0.62, 2));
+              const seam = Math.exp(-Math.pow(v / 0.52, 2)) * smooth(u / (h * 0.45));
+              const un = clamp(u / h, 0, 1);
+              const lum = clamp((0.28 + 0.30 * un + 0.62 * rim + 0.16 * seam) * alpha, 0, 1);
+              const col = clamp(0.26 + 0.36 * un + 0.34 * rim, 0, 1);
+              setGardenCell(r, c, lum, PALETTE, col, null, rim * 0.56 * alpha, 3, false);
+            }
+          }
+        }
+      }
+
+      function drawBlossom(f, cx, cy, cycleT, bt, bloomP) {
+        if (bloomP <= 0.02) return;
+        const R = f.R * (0.30 + 0.70 * bloomP) * (1.0 + 0.026 * bt);
+        const rot = f.rot + (1.0 - bloomP) * 0.42 + Math.sin(cycleT * LOOP_OMEGA * 0.2 + f.phase) * 0.045;
+        const isDouble = f.kind === "doubleRose";
+        const rimW = Math.max(0.62, 0.068 * R);
+        const decodeDone = smooth((bloomP - 0.10) / 0.45);
+
+        const radCols = Math.ceil(R * 1.18) + 1;
+        const radRows = Math.ceil((R * 1.18) / ASPECT) + 1;
+        const r0 = Math.max(0, Math.floor(cy - radRows));
+        const r1 = Math.min(VH - 1, Math.ceil(cy + radRows));
+        const c0 = Math.max(0, Math.floor(cx - radCols));
+        const c1 = Math.min(VW - 1, Math.ceil(cx + radCols));
+
+        const oBase = R * (isDouble ? 0.16 : 0.19);
+        const oR1 = R * (isDouble ? 0.075 : 0.070);
+        const oR2 = R * (isDouble ? 0.310 : 0.295);
+        const oH = R - oBase - oR2;
+
+        const iBase = R * 0.10;
+        const iR1 = R * 0.052;
+        const iR2 = R * 0.192;
+        const iH = R * 0.62 - iBase - iR2;
+        const iRimW = Math.max(0.56, 0.058 * R);
+
+        const evalPetalRing = (dx, dy, baseOff, r1, r2, h, angOffset, withNotch) => {
+          let bestD = 999, bestU = 0, bestV = 0;
+          const step = (Math.PI * 2) / f.nPetals;
+          for (let k = 0; k < f.nPetals; k++) {
+            const ak = angOffset + k * step;
+            const ck = Math.cos(ak), sk = Math.sin(ak);
+            const u = dx * ck + dy * sk;
+            const v = -dx * sk + dy * ck;
+            let d = sdUnevenCapsule(v, u - baseOff, r1, r2, h);
+            if (withNotch && R >= 9.0) {
+              const tipU = baseOff + h + r2;
+              const dNotch = Math.hypot(v, u - tipU * 1.032) - R * 0.112;
+              d = Math.max(d, -dNotch);
+            }
+            if (d < bestD) { bestD = d; bestU = u; bestV = v; }
+          }
+          return [bestD, bestU, bestV];
+        };
+
+        for (let r = r0; r <= r1; r++) {
+          const dy = (r - cy) * ASPECT;
+          for (let c = c0; c <= c1; c++) {
+            const dx = c - cx;
+            const dist = Math.hypot(dx, dy);
+            if (dist > R * 1.18) continue;
+
+            const hScale = heartScaleAtGrid(r, c);
+            if (hScale < 1.02) continue;
+            const heartMask = hScale < 1.06 ? smooth((hScale - 1.02) / 0.04) : 1.0;
+
+            const rnd = cellHash(r, c, f.seed);
+            const twinkle = 0.90 + 0.10 * Math.sin(cycleT * LOOP_OMEGA * 0.4 + rnd * 29.0);
+            const rNorm = dist / R;
+
+            const [dO, uO, vO] = evalPetalRing(dx, dy, oBase, oR1, oR2, oH, rot, !isDouble);
+            if (dO <= rimW * 2.1) {
+              const rim = Math.exp(-Math.pow(dO / rimW, 2));
+              const inside = dO <= 0.0 ? 1.0 : smooth(1.0 - dO / (rimW * 1.2));
+              const uNorm = clamp((uO - oBase * 0.6) / (R - oBase * 0.6), 0, 1);
+
+              const veinAng = Math.atan2(vO, Math.max(0.05 * R, uO - 0.08 * R));
+              const veins = Math.pow(0.5 + 0.5 * Math.cos(veinAng * 9.5), 4.0) * smooth((uNorm - 0.06) / 0.16) * (1.0 - smooth((uNorm - 0.64) / 0.24));
+              const halo = dO > rimW * 0.6 ? 0.24 * Math.exp(-Math.pow((dO - R * 0.095 - R * 0.015 * bt) / (R * 0.055), 2)) * (0.42 + 0.58 * rnd) : 0;
+
+              const moat = isDouble ? 1.0 : 1.0 - 0.78 * Math.exp(-Math.pow((rNorm - 0.23) / 0.075, 2));
+              const body = (0.14 + 0.30 * Math.pow(uNorm, 0.72) + 0.18 * veins) * inside;
+              const lum = clamp(((body + rim * 0.96) * moat + halo) * twinkle * bloomP * heartMask, 0, 1);
+              const col = clamp(0.14 + 0.36 * uNorm + 0.50 * rim + 0.12 * veins + 0.06 * bt * rim, 0, 1);
+              const crisp = rim * 0.84 * moat * bloomP * heartMask;
+              const isScram = decodeDone < 0.78 && lum > 0.28 && rnd > decodeDone * 1.15;
+
+              setGardenCell(r, c, lum, PALETTE, col, null, crisp, 4, isScram);
+            }
+
+            if (isDouble && rNorm <= 0.74) {
+              const [dI, uI] = evalPetalRing(dx, dy, iBase, iR1, iR2, iH, rot + Math.PI / f.nPetals, false);
+              if (dI > 0 && dI < R * 0.08) {
+                dimUnderCell(r, c, 0.44 + 0.56 * (dI / (R * 0.08)), 4);
+              } else if (dI <= iRimW * 1.4) {
+                const rim = Math.exp(-Math.pow(dI / iRimW, 2));
+                const inside = dI <= 0 ? 1.0 : smooth(1.0 - dI / (iRimW * 1.1));
+                const uNorm = clamp((uI - iBase * 0.5) / (R * 0.62 - iBase * 0.5), 0, 1);
+                const moat = 1.0 - 0.74 * Math.exp(-Math.pow((rNorm - 0.16) / 0.062, 2));
+                const lum = clamp((0.24 + 0.30 * uNorm + rim * 0.98) * inside * moat * twinkle * bloomP * heartMask, 0, 1);
+                const col = clamp(0.32 + 0.32 * uNorm + 0.42 * rim, 0, 1);
+                setGardenCell(r, c, lum, PALETTE, col, null, rim * 0.90 * moat * bloomP * heartMask, 5, false);
+              }
+            }
+
+            const coreRad = 0.115;
+            if (rNorm < coreRad * 1.45) {
+              const coreGlow = Math.exp(-Math.pow(rNorm / coreRad, 2.2));
+              if (coreGlow > 0.22) {
+                const lum = clamp(coreGlow * 0.98 * bloomP * heartMask, 0, 1);
+                setGardenCell(r, c, lum, PAL_STAMEN, 0.45 + 0.55 * coreGlow, rNorm < coreRad * 0.55 ? "@" : "o", lum * 0.94, 6, false);
+              }
+            }
+          }
+        }
+
+        const nStamens = isDouble ? 6 : (R >= 10 ? 8 : 6);
+        const antherR = R * (isDouble ? 0.19 : 0.26);
+        const filStart = R * 0.11;
+        for (let i = 0; i < nStamens; i++) {
+          const a = rot + (i / nStamens) * Math.PI * 2 + 0.24;
+          const midDist = (filStart + antherR) * 0.5;
+          const fr = Math.round(cy + (Math.sin(a) * midDist) / ASPECT);
+          const fc = Math.round(cx + Math.cos(a) * midDist);
+          if (R >= 9.5 && heartScaleAtGrid(fr, fc) >= 1.05) {
+            setGardenCell(fr, fc, 0.56 * bloomP, PAL_STAMEN, 0.58, ":", 0.35 * bloomP, 6, false);
+          }
+          const ar = Math.round(cy + (Math.sin(a) * antherR) / ASPECT);
+          const ac = Math.round(cx + Math.cos(a) * antherR);
+          if (heartScaleAtGrid(ar, ac) >= 1.05) {
+            const pulse = 0.84 + 0.16 * Math.sin(cycleT * LOOP_OMEGA * 0.5 + i * 1.1);
+            setGardenCell(ar, ac, clamp(0.92 * pulse * bloomP, 0, 1), PAL_STAMEN, 0.92, i % 2 === 0 ? "*" : "o", 0.90 * bloomP, 6, false);
+          }
+        }
+      }
+
+      function drawTulipBell(tp, cx, cy, cycleT, bt, bloomP) {
+        if (bloomP <= 0.02) return;
+        const L = tp.L * (0.36 + 0.64 * bloomP) * (1.0 + 0.024 * bt);
+        const ang = tp.ang + Math.sin(cycleT * LOOP_OMEGA * 0.2 + tp.phase) * 0.05;
+        const cosA = Math.cos(ang), sinA = Math.sin(ang);
+        const rimW = Math.max(0.60, 0.062 * L);
+        const isDrooping = Math.sin(ang) > 0.28;
+
+        const span = Math.ceil(L * 1.24) + 2;
+        const r0 = Math.max(0, Math.floor(cy - span / ASPECT));
+        const r1 = Math.min(VH - 1, Math.ceil(cy + span / ASPECT));
+        const c0 = Math.max(0, Math.floor(cx - span));
+        const c1 = Math.min(VW - 1, Math.ceil(cx + span));
+
+        const evalWing = (u, v, tilt) => {
+          const du = u - L * 0.14;
+          const ct = Math.cos(tilt), st = Math.sin(tilt);
+          return sdUnevenCapsule(-du * st + v * ct, du * ct + v * st, L * 0.065, L * 0.195, L * 0.54);
+        };
+
+        for (let r = r0; r <= r1; r++) {
+          const dy = (r - cy) * ASPECT;
+          for (let c = c0; c <= c1; c++) {
+            const dx = c - cx;
+            const u = dx * cosA + dy * sinA;
+            const v = -dx * sinA + dy * cosA;
+            if (u < -L * 0.18 || u > L * 1.18 || Math.abs(v) > L * 0.66) continue;
+            const hScale = heartScaleAtGrid(r, c);
+            if (hScale < 1.02) continue;
+            const heartMask = hScale < 1.06 ? smooth((hScale - 1.02) / 0.04) : 1.0;
+            const rnd = cellHash(r, c, tp.seed);
+            const twinkle = 0.90 + 0.10 * Math.sin(cycleT * LOOP_OMEGA * 0.4 + rnd * 25.0);
+
+            const dWing = Math.min(evalWing(u, v, -0.44), evalWing(u, v, 0.44));
+            if (dWing <= rimW * 1.7) {
+              const rim = Math.exp(-Math.pow(dWing / rimW, 2));
+              const inside = dWing <= 0 ? 1.0 : smooth(1.0 - dWing / (rimW * 1.1));
+              const un = clamp(u / L, 0, 1);
+              const lum = clamp((0.16 + 0.28 * un + 0.86 * rim) * inside * twinkle * bloomP * heartMask, 0, 1);
+              const col = clamp(0.16 + 0.34 * un + 0.46 * rim, 0, 1);
+              setGardenCell(r, c, lum, PALETTE, col, null, rim * 0.72 * bloomP * heartMask, 4, false);
+            }
+
+            const dCenter = sdUnevenCapsule(v, u - L * 0.14, L * 0.078, L * 0.215, L * 0.56);
+            if (dCenter > 0 && dCenter < L * 0.085) {
+              dimUnderCell(r, c, 0.46 + 0.54 * (dCenter / (L * 0.085)), 4);
+            } else if (dCenter <= rimW * 1.6) {
+              const rim = Math.exp(-Math.pow(dCenter / rimW, 2));
+              const inside = dCenter <= 0 ? 1.0 : smooth(1.0 - dCenter / (rimW * 1.1));
+              const un = clamp((u - L * 0.12) / (L * 0.82), 0, 1);
+              const crease = 0.12 * Math.exp(-Math.pow(v / (L * 0.08), 2)) * (1 - un * 0.6);
+              const lum = clamp((0.20 + 0.32 * un + crease + 0.96 * rim) * inside * twinkle * bloomP * heartMask, 0, 1);
+              const col = clamp(0.24 + 0.36 * un + 0.44 * rim, 0, 1);
+              setGardenCell(r, c, lum, PALETTE, col, null, rim * 0.88 * bloomP * heartMask, 5, false);
+            }
+
+            const dCalyx = sdUnevenCapsule(v, u + L * 0.05, L * 0.085, L * 0.185, L * 0.22);
+            if (dCalyx <= 0.65) {
+              const rim = Math.exp(-Math.pow(dCalyx / 0.58, 2));
+              setGardenCell(r, c, clamp((0.36 + 0.38 * rim) * bloomP * heartMask, 0, 1), PAL_LEAF, 0.36 + 0.48 * rim, null, rim * 0.32 * bloomP * heartMask, 3, false);
+            }
+          }
+        }
+
+        if (isDrooping) {
+          [-0.14, 0, 0.14].forEach((vFrac, i) => {
+            const uTip = L * (0.98 + (i === 1 ? 0.06 : 0.0));
+            const vTip = L * vFrac;
+            const ar = Math.round(cy + (uTip * sinA + vTip * cosA) / ASPECT);
+            const ac = Math.round(cx + (uTip * cosA - vTip * sinA));
+            if (heartScaleAtGrid(ar, ac) >= 1.05) {
+              setGardenCell(ar, ac, 0.86 * bloomP, PAL_STAMEN, 0.90, i === 1 ? "*" : "o", 0.82 * bloomP, 6, false);
+            }
+          });
+        }
+      }
+
+      // ลูปดอกไม้ให้สอดคล้องกับรอบหัวใจ (บานขึ้น -> ค้างเต็ม -> เก็บกลีบพร้อม outFade ปลายรอบ)
+      function evaluateGarden(cycleT, dt, outFade) {
+        gardenLum.fill(0);
+        gardenRGB.fill(0);
+        gardenChar.fill(null);
+        gardenCrisp.fill(0);
+        gardenScram.fill(0);
+        gardenPrio.fill(0);
+
+        const bt = beat(cycleT);
+        const loopIn = smooth(cycleT / 1.2);
+        const loopFade = loopIn * outFade;
+        const petalAlpha = smooth((cycleT - 2.6) / 2.2) * outFade;
+
+        // 1) ก้านเถาโค้ง
+        for (let i = 0; i < stems.length; i++) {
+          const st = stems[i];
+          const stemP = smooth((cycleT - st.delay * 3.2) / 1.8);
+          drawStemCurve(st, cycleT, stemP, loopFade);
+        }
+
+        // 2) ใบไม้
+        for (let i = 0; i < leaves.length; i++) {
+          const lf = leaves[i];
+          const vis = smooth((cycleT - 0.65 - lf.delay * 3.4) / 1.5) * loopFade;
+          const sw = swayOffset(lf.r, lf.c, lf.groupIdx, cycleT);
+          drawLeaf(lf, lf.c + sw, lf.r, vis);
+        }
+
+        // 3) ดอกตูม
+        for (let i = 0; i < buds.length; i++) {
+          const bd = buds[i];
+          const vis = smooth((cycleT - 1.3 - bd.delay * 3.4) / 1.6) * loopFade;
+          const sw = swayOffset(bd.r, bd.c, bd.groupIdx, cycleT);
+          drawBud(bd, bd.c + sw, bd.r, vis);
+        }
+
+        // 4) ดอกทิวลิป/กระดิ่ง
+        for (let i = 0; i < tulips.length; i++) {
+          const tp = tulips[i];
+          const bloomP = smooth((cycleT - 1.1 - tp.delay * 3.6) / 2.0) * loopFade;
+          const sw = swayOffset(tp.r, tp.c, tp.groupIdx, cycleT);
+          drawTulipBell(tp, tp.c + sw, tp.r, cycleT, bt, bloomP);
+        }
+
+        // 5) ดอกซากุระ 5 กลีบ และกุหลาบซ้อน 2 ชั้น
+        for (let i = 0; i < flowers.length; i++) {
+          const f = flowers[i];
+          const bloomP = smooth((cycleT - 0.95 - f.delay * 3.6) / 2.1) * loopFade;
+          const sw = swayOffset(f.r, f.c, f.groupIdx, cycleT);
+          drawBlossom(f, f.c + sw, f.r, cycleT, bt, bloomP);
+        }
+
+        // 6) กลีบดอกร่วงแบบลูปไร้รอยต่อ
+        const spanR = Math.max(12, botRow - topRow + 4);
+        const spanC = Math.max(12, rightCol - leftCol);
+        for (let i = 0; i < fallingPetals.length; i++) {
+          const p = fallingPetals[i];
+          p.r += p.vy * dt;
+          if (p.r > botRow + 1) p.r -= spanR;
+          const swayC = Math.sin(cycleT * LOOP_OMEGA * 0.25 + p.phase) * p.amp * 1.4;
+          const driftC = (p.vx * cycleT) % spanC;
+          let ci = Math.round(p.c + swayC + driftC);
+          if (ci < leftCol) ci += spanC;
+          if (ci > rightCol) ci -= spanC;
+
+          const vFade = smooth((p.r - topRow) / 4.5) * (1.0 - smooth((p.r - (botRow - 6)) / 6.0));
+          const a = vFade * petalAlpha;
+          if (a <= 0.03) continue;
+          const ri = Math.round(p.r);
+          const hs = heartScaleAtGrid(ri, ci);
+          const hDim = hs < 1.0 ? 0.14 : smooth((hs - 1.0) / 0.16) * 0.86 + 0.14;
+          setGardenCell(ri, ci, p.lum * a * hDim, PALETTE, p.col, p.char, 0.22 * a * hDim, 0, false);
+        }
+      }
+
+      // ---------------- ระบบคำนวณฉากหัวใจ (40 BPM, ลูปไร้รอยต่อ) ----------------
+      function clearHeartFrame() {
+        heartLum.fill(0);
+        heartRGB.fill(0);
+        heartScram.fill(0);
+        heartCrisp.fill(0);
+        placedWordsDraw.length = 0;
+      }
+
+      function applyHeartBackField(t, bt, alpha) {
+        if (alpha <= 0.0005) return;
+        const sc = 1.0 + 0.032 * bt;
+        for (let i = 0; i < HN; i++) {
+          const s = S_MAP[i] / sc;
+          const rim = Math.exp(-Math.pow((s - 0.99) / 0.048, 2));
+          const halo = 0.36 * Math.exp(-Math.pow((s - 1.12 - 0.02 * bt) / 0.056, 2)) * (0.50 + 0.50 * RND[i]);
+          const inside = clamp(1.0 - Math.max(s - 0.97, 0.0) / 0.07, 0.0, 1.0);
+          const wave = 0.5 + 0.5 * Math.cos((s * 15.0 - t * 1.25) * Math.PI);
+          const rings = Math.pow(wave, 2.0) * inside * (0.34 + 0.66 * s);
+          const twinkle = 0.88 + 0.12 * Math.sin(t * LOOP_OMEGA * 0.5 + RND[i] * 37.0);
+
+          heartLum[i] = clamp((rim * 0.96 + rings * 0.62 + halo) * twinkle * alpha, 0.0, 1.0);
+          samplePalette(clamp(0.20 + 0.52 * rim + 0.28 * rings + 0.10 * bt * rim - 0.08 * (1.0 - clamp(s, 0.0, 1.0)), 0, 1), heartRGB, i * 3);
+        }
+      }
+
+      function evalHeartPhrase(t, u) {
+        clearHeartFrame();
+        const inAlpha = smooth(u / 0.16);
+        const sweepCenter = ((t * 0.36) % 1.6) - 0.2;
+        for (let r = 0; r < H_H; r++) {
+          for (let c = 0; c < H_W; c++) {
+            const k = r * H_W + c;
+            const pLumBase = PHRASE_LUM[k];
+            if (pLumBase <= 0) continue;
+            const p = smooth(u * 2.85 - (c / H_W) * 0.72 - RND[k] * 0.34);
+            const flick = 0.88 + 0.12 * Math.sin(t * 4.8 + RND[k] * 40.0);
+            const sweep = Math.exp(-Math.pow(((c / H_W) * 1.2 - sweepCenter) / 0.095, 2));
+            heartLum[k] = clamp(pLumBase * (p * flick + 0.36 * sweep * p) * inAlpha, 0, 1);
+            samplePalette(clamp(0.32 + 0.44 * pLumBase + 0.32 * sweep * p + 0.08 * Math.sin(t * 0.6 + c * 0.05), 0, 1), heartRGB, k * 3);
+            if (pLumBase > 0.15 && p > 0.02 && p < 0.80) heartScram[k] = 1;
+            heartCrisp[k] = clamp(smooth((pLumBase - 0.25) / 0.35) * p * inAlpha, 0, 1);
+          }
+        }
+        return { ambientAlpha: 0.0, sparkAlpha: 0.0, outFade: 1.0 };
+      }
+
+      function evalHeartForm(t, u) {
+        clearHeartFrame();
+        const bt = beat(t);
+        const staticFade = 1.0 - smooth(u / 0.24);
+        const particleEnv = smooth(u / 0.16) * (1.0 - smooth((u - 0.64) / 0.32));
+        applyHeartBackField(t, bt, smooth((u - 0.32) / 0.56));
+
+        if (staticFade > 0.001) {
+          const sRgb = new Uint8ClampedArray(3);
+          const sweepCenter = ((t * 0.36) % 1.6) - 0.2;
+          for (let r = 0; r < H_H; r++) {
+            for (let c = 0; c < H_W; c++) {
+              const k = r * H_W + c;
+              const pLumBase = PHRASE_LUM[k];
+              if (pLumBase <= 0) continue;
+              const flick = 0.88 + 0.12 * Math.sin(t * 4.8 + RND[k] * 40.0);
+              const sweep = Math.exp(-Math.pow(((c / H_W) * 1.2 - sweepCenter) / 0.095, 2));
+              const lum = clamp(pLumBase * (flick + 0.36 * sweep) * staticFade, 0, 1);
+              samplePalette(clamp(0.32 + 0.44 * pLumBase + 0.32 * sweep + 0.08 * Math.sin(t * 0.6 + c * 0.05), 0, 1), sRgb, 0);
+              heartLum[k] = Math.max(heartLum[k], lum);
+              const mix = clamp(lum / (heartLum[k] + 1e-4), 0, 1);
+              heartRGB[k * 3]     = Math.round(heartRGB[k * 3] * (1 - mix) + sRgb[0] * mix);
+              heartRGB[k * 3 + 1] = Math.round(heartRGB[k * 3 + 1] * (1 - mix) + sRgb[1] * mix);
+              heartRGB[k * 3 + 2] = Math.round(heartRGB[k * 3 + 2] * (1 - mix) + sRgb[2] * mix);
+              heartCrisp[k] = Math.max(heartCrisp[k], smooth((pLumBase - 0.25) / 0.35) * staticFade);
+            }
+          }
+        }
+
+        if (particleEnv > 0.001) {
+          const pLum = new Float32Array(HN);
+          const pRgb = new Uint8ClampedArray(HN * 3);
+          for (const lay of [0.30, 0.16, 0.06, 0.0]) {
+            for (let i = 0; i < PARTICLES.length; i++) {
+              const p = PARTICLES[i];
+              const a = smooth((u - lay * p.delay) / 0.58);
+              const dr = p.r1 - p.r0, dc = p.c1 - p.c0;
+              const norm = Math.hypot(dr, 2.0 * dc) + 1e-6;
+              const side = p.swirl * Math.sin(Math.PI * a);
+              const ri = clamp(Math.round(p.r0 + dr * a - (dc / norm) * side * 0.5), 0, H_H - 1);
+              const ci = clamp(Math.round(p.c0 + dc * a + (dr / norm) * side), 0, H_W - 1);
+              const b = clamp(p.b * (1 + a) * (0.94 - 0.38 * p.extra) * (1 - lay * 2) * (1 - 0.45 * a) * particleEnv, 0, 1);
+              const k = ri * H_W + ci;
+              if (b >= pLum[k]) {
+                pLum[k] = b;
+                samplePalette(clamp(0.36 + 0.50 * (1 - lay * 1.8) * (0.4 + 0.6 * p.idxNorm), 0, 1), pRgb, k * 3);
+              }
+            }
+          }
+          for (let i = 0; i < HN; i++) {
+            const pv = pLum[i];
+            if (pv <= 0.002) continue;
+            const blend = smooth((pv - heartLum[i] + 0.22) / 0.44);
+            heartLum[i] = Math.max(heartLum[i], pv);
+            heartRGB[i * 3]     = Math.round(heartRGB[i * 3] * (1 - blend) + pRgb[i * 3] * blend);
+            heartRGB[i * 3 + 1] = Math.round(heartRGB[i * 3 + 1] * (1 - blend) + pRgb[i * 3 + 1] * blend);
+            heartRGB[i * 3 + 2] = Math.round(heartRGB[i * 3 + 2] * (1 - blend) + pRgb[i * 3 + 2] * blend);
+            heartCrisp[i] = Math.max(heartCrisp[i], blend * smooth((pv - 0.35) / 0.35) * particleEnv);
+          }
+        }
+        return { ambientAlpha: smooth((u - 0.30) / 0.56), sparkAlpha: smooth((u - 0.42) / 0.48), outFade: 1.0 };
+      }
+
+      function evalHeartCompose(t, p, wave, heart, outFade) {
+        clearHeartFrame();
+        applyHeartBackField(t, beat(t), 1.0);
+
+        if (wave > 0) {
+          const wr = (t * 0.44) % 1.40;
+          for (let i = 0; i < HN; i++) {
+            if (S_MAP[i] <= 1.24) {
+              const rw = Math.exp(-Math.pow((S_MAP[i] - wr) / 0.115, 2));
+              heartLum[i] = clamp(heartLum[i] + wave * rw * 0.44, 0, 1);
+              const mix = 0.42 * wave * rw;
+              heartRGB[i * 3]     = Math.round(heartRGB[i * 3] * (1 - mix) + 255 * mix);
+              heartRGB[i * 3 + 1] = Math.round(heartRGB[i * 3 + 1] * (1 - mix) + 232 * mix);
+              heartRGB[i * 3 + 2] = Math.round(heartRGB[i * 3 + 2] * (1 - mix) + 242 * mix);
+            }
+          }
+        }
+
+        const phraseAlpha = Math.max(smooth((p - 0.18) / 0.28), heart);
+        if (phraseAlpha > 0) {
+          for (let i = 0; i < HN; i++) if (PHRASE_DIM[i] > 0.01) heartLum[i] *= 1 - 0.62 * phraseAlpha * PHRASE_DIM[i];
+          const sweepCenter = ((t * 0.30) % 1.6) - 0.2;
+          const tmp = [0, 0, 0];
+          for (let r = 0; r < H_H; r++) {
+            for (let c = 0; c < H_W; c++) {
+              const k = r * H_W + c;
+              const pLumBase = PHRASE_LUM[k];
+              if (pLumBase <= 0) continue;
+              const sweep = Math.exp(-Math.pow(((c / H_W) * 1.2 - sweepCenter) / 0.10, 2));
+              const pLum = clamp(pLumBase * phraseAlpha * (0.90 + 0.20 * sweep), 0, 1);
+              if (pLum > 0.08) {
+                heartLum[k] = Math.max(heartLum[k], pLum);
+                const mix = clamp(smooth((pLum - 0.10) / 0.25), 0, 1);
+                samplePalette(clamp(0.68 + 0.24 * pLumBase + 0.20 * sweep, 0, 1), tmp, 0);
+                heartRGB[k * 3]     = Math.round(heartRGB[k * 3] * (1 - mix) + tmp[0] * mix);
+                heartRGB[k * 3 + 1] = Math.round(heartRGB[k * 3 + 1] * (1 - mix) + tmp[1] * mix);
+                heartRGB[k * 3 + 2] = Math.round(heartRGB[k * 3 + 2] * (1 - mix) + tmp[2] * mix);
+                heartCrisp[k] = smooth((pLum - 0.14) / 0.30);
+              }
+            }
+          }
+        }
+
+        const tick = Math.floor(t * 16);
+        for (const item of PLACEMENTS) {
+          if (p < item.appearAt) continue;
+          const prog = smooth((p - item.appearAt) / 0.10);
+          const wordAlpha = smooth(prog / 0.35);
+          if (wordAlpha <= 0.005) continue;
+          const gs = item.graphemes;
+          const nG = Math.round(gs.length * Math.min(1, prog * 1.15));
+          if (nG <= 0) continue;
+
+          let decodedPrefix, scrambleChar = "";
+          if (prog < 0.85 && gs[nG - 1].trim() !== "") {
+            decodedPrefix = gs.slice(0, nG - 1).join("");
+            scrambleChar = SCRAMBLE[(tick + item.r * 7 + item.c * 3) % SCRAMBLE.length];
+          } else {
+            decodedPrefix = gs.slice(0, nG).join("");
+          }
+
+          for (let j = 0; j < item.visLen; j++) {
+            const cc = item.c + j;
+            if (cc >= 0 && cc < H_W) heartLum[item.r * H_W + cc] *= 1 - 0.72 * wordAlpha;
+          }
+          placedWordsDraw.push({
+            r: item.r, c: item.c, visLen: item.visLen,
+            decodedPrefix, scrambleChar, alpha: wordAlpha * outFade,
+          });
+        }
+
+        if (outFade < 0.999) {
+          for (let i = 0; i < HN; i++) {
+            heartLum[i] *= outFade;
+            heartCrisp[i] *= outFade;
+          }
+        }
+        return { ambientAlpha: outFade, sparkAlpha: outFade, outFade };
+      }
+
+      // ---------------- Render รวมทั้งดอกไม้ หัวใจ และ Velvet Bloom (0.45) ----------------
+      function render(cycleT, heartState) {
+        const bt = beat(cycleT);
+        const tick = Math.floor(cycleT * 16);
+        const fontSpec = `${fontSize}px ${FONT_STACK}`;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, canvasW, canvasH);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+
+        if (heartState.ambientAlpha > 0.005) {
+          const hMax = Math.max(H_W * cellW, H_H * cellH);
+          const rad = hMax * (0.50 + 0.03 * bt);
+          const bgGrad = ctx.createRadialGradient(canvasW * 0.5, canvasH * 0.5, rad * 0.04, canvasW * 0.5, canvasH * 0.5, rad);
+          const a0 = clamp((0.065 + 0.035 * bt) * GLOW_POWER * heartState.ambientAlpha, 0, 0.22);
+          bgGrad.addColorStop(0, `rgba(235, 82, 138, ${a0.toFixed(3)})`);
+          bgGrad.addColorStop(0.55, `rgba(120, 26, 62, ${(a0 * 0.34).toFixed(3)})`);
+          bgGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, canvasW, canvasH);
+        }
+
+        glowSrcCtx.setTransform(1, 0, 0, 1, 0, 0);
+        glowSrcCtx.clearRect(0, 0, glowSrc.width, glowSrc.height);
+        glowSrcCtx.setTransform(glowSrc.width / canvasW, 0, 0, glowSrc.height / canvasH, 0, 0);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = fontSpec;
+
+        for (let r = 0; r < VH; r++) {
+          const py = gridOriginY + r * cellH;
+          if (py + cellH < 0 || py > canvasH) continue;
+          const yCenter = py + cellH * 0.5;
+          for (let c = 0; c < VW; c++) {
+            const k = r * VW + c;
+            const lum = gardenLum[k];
+            if (lum <= 0.025) continue;
+            const px = gridOriginX + c * cellW;
+            if (px + cellW < 0 || px > canvasW) continue;
+
+            let ch = gardenChar[k];
+            if (ch === null) {
+              ch = gardenScram[k]
+                ? SCRAMBLE[(r * 13 + c * 29 + tick * 7) % SCRAMBLE.length]
+                : RAMP[clamp(Math.floor(lum * (RAMP.length - 1)), 0, RAMP.length - 1)];
+            }
+            if (ch !== " ") {
+              const ri = gardenRGB[k * 3], gi = gardenRGB[k * 3 + 1], bi = gardenRGB[k * 3 + 2];
+              const gFactor = Math.max(gardenCrisp[k] * 0.80, clamp((lum - 0.30) * 0.92, 0, 0.86));
+              if (gFactor > 0.02) {
+                glowSrcCtx.fillStyle = `rgba(${ri},${gi},${bi},${(gFactor * 0.62).toFixed(3)})`;
+                glowSrcCtx.fillRect(px, py, cellW * 1.05, cellH * 1.02);
+              }
+              ctx.fillStyle = `rgb(${ri},${gi},${bi})`;
+              ctx.fillText(ch, px + cellW * 0.5, yCenter);
+            }
+          }
+        }
+
+        const hX0 = gridOriginX + heartOffC * cellW;
+        const hY0 = gridOriginY + heartOffR * cellH;
+        const hWpx = H_W * cellW;
+        const hHpx = (H_H - 1) * cellH;
+
+        for (let r = 0; r < H_H; r++) {
+          const py = hY0 + r * cellH;
+          const yCenter = py + cellH * 0.5;
+          for (let c = 0; c < H_W; c++) {
+            const k = r * H_W + c;
+            const lum = heartLum[k];
+            let ch = " ";
+            if (heartScram[k]) ch = SCRAMBLE[(r * 13 + c * 29 + tick * 7) % SCRAMBLE.length];
+            else if (lum > 0.03) ch = RAMP[clamp(Math.floor(lum * (RAMP.length - 1)), 0, RAMP.length - 1)];
+            if (ch !== " ") {
+              const px = hX0 + c * cellW;
+              const ri = heartRGB[k * 3], gi = heartRGB[k * 3 + 1], bi = heartRGB[k * 3 + 2];
+              const gFactor = Math.max(heartCrisp[k] * 0.80, clamp((lum - 0.30) * 0.95, 0, 0.85));
+              if (gFactor > 0.02) {
+                glowSrcCtx.fillStyle = `rgba(${ri},${gi},${bi},${(gFactor * 0.62).toFixed(3)})`;
+                glowSrcCtx.fillRect(px, py, cellW * 1.05, cellH * 1.02);
+              }
+              ctx.fillStyle = `rgb(${ri},${gi},${bi})`;
+              ctx.fillText(ch, px + cellW * 0.5, yCenter);
+            }
+          }
+        }
+
+        for (const w of placedWordsDraw) {
+          if (w.alpha <= 0.02) continue;
+          glowSrcCtx.fillStyle = `rgba(255, 188, 214, ${(0.22 * w.alpha).toFixed(3)})`;
+          glowSrcCtx.fillRect(hX0 + w.c * cellW, hY0 + w.r * cellH + cellH * 0.14, w.visLen * cellW, cellH * 0.72);
+        }
+
+        if (heartState.sparkAlpha > 0.005) {
+          for (const sp of HEART_SPARKS) {
+            const pulse = (0.22 + 0.78 * Math.pow(0.5 + 0.5 * Math.sin(cycleT * LOOP_OMEGA * 0.35 + sp.phase), 2)) * heartState.sparkAlpha;
+            const sxPos = hX0 + ((sp.nx + 1.35) / 2.70) * hWpx;
+            const syPos = hY0 + ((1.375 - sp.ny) / 2.52) * hHpx;
+            const rad = sp.size * (cellW * 0.32) * (0.9 + 0.2 * bt);
+
+            glowSrcCtx.fillStyle = `rgba(255, 178, 212, ${(pulse * 0.58).toFixed(3)})`;
+            glowSrcCtx.beginPath();
+            glowSrcCtx.arc(sxPos, syPos, rad * 1.8, 0, Math.PI * 2);
+            glowSrcCtx.fill();
+
+            ctx.fillStyle = `rgba(255, 232, 242, ${(pulse * 0.68).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(sxPos, syPos, Math.max(0.7, rad * 0.52), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.fillStyle = "rgba(196, 178, 188, 0.38)";
+        ctx.fillText("+", 18, 18);
+        ctx.fillText("+", 18, canvasH - 18);
+        ctx.fillText("+", canvasW - 18, canvasH - 18);
+
+        bloomMidCtx.clearRect(0, 0, bloomMid.width, bloomMid.height);
+        bloomMidCtx.imageSmoothingEnabled = true;
+        bloomMidCtx.imageSmoothingQuality = "high";
+        bloomMidCtx.drawImage(glowSrc, 0, 0, bloomMid.width, bloomMid.height);
+
+        bloomWideCtx.clearRect(0, 0, bloomWide.width, bloomWide.height);
+        bloomWideCtx.imageSmoothingEnabled = true;
+        bloomWideCtx.imageSmoothingQuality = "high";
+        bloomWideCtx.drawImage(bloomMid, 0, 0, bloomWide.width, bloomWide.height);
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.globalAlpha = clamp(0.24 * GLOW_POWER, 0, 0.75);
+        ctx.drawImage(bloomMid, 0, 0, canvasW, canvasH);
+        ctx.globalAlpha = clamp(0.42 * GLOW_POWER, 0, 0.85);
+        ctx.drawImage(bloomWide, 0, 0, canvasW, canvasH);
+        ctx.restore();
+
+        for (let r = 0; r < VH; r++) {
+          const py = gridOriginY + r * cellH;
+          if (py + cellH < 0 || py > canvasH) continue;
+          const yCenter = py + cellH * 0.5;
+          for (let c = 0; c < VW; c++) {
+            const k = r * VW + c;
+            const ca = gardenCrisp[k];
+            if (ca <= 0.04) continue;
+            const ch = gardenChar[k] !== null
+              ? gardenChar[k]
+              : gardenScram[k]
+              ? SCRAMBLE[(r * 13 + c * 29 + tick * 7) % SCRAMBLE.length]
+              : RAMP[clamp(Math.floor(gardenLum[k] * (RAMP.length - 1)), 0, RAMP.length - 1)];
+            if (ch !== " ") {
+              const px = gridOriginX + c * cellW;
+              ctx.globalAlpha = ca * 0.92;
+              ctx.fillStyle = `rgb(${Math.min(255, gardenRGB[k * 3] + 10)},${Math.min(255, gardenRGB[k * 3 + 1] + 10)},${Math.min(255, gardenRGB[k * 3 + 2] + 10)})`;
+              ctx.fillText(ch, px + cellW * 0.5, yCenter);
+            }
+          }
+        }
+
+        for (let r = 0; r < H_H; r++) {
+          const yCenter = hY0 + (r + 0.5) * cellH;
+          for (let c = 0; c < H_W; c++) {
+            const k = r * H_W + c;
+            const ca = heartCrisp[k];
+            if (ca <= 0.02) continue;
+            const ch = heartScram[k]
+              ? SCRAMBLE[(r * 13 + c * 29 + tick * 7) % SCRAMBLE.length]
+              : RAMP[clamp(Math.floor(heartLum[k] * (RAMP.length - 1)), 0, RAMP.length - 1)];
+            if (ch !== " ") {
+              ctx.globalAlpha = ca;
+              ctx.fillStyle = `rgb(${Math.min(255, heartRGB[k * 3] + 8)},${Math.min(255, heartRGB[k * 3 + 1] + 8)},${Math.min(255, heartRGB[k * 3 + 2] + 8)})`;
+              ctx.fillText(ch, hX0 + (c + 0.5) * cellW, yCenter);
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.textAlign = "left";
+        for (const w of placedWordsDraw) {
+          if (w.alpha <= 0.01) continue;
+          const xStart = hX0 + w.c * cellW;
+          const yCenter = hY0 + (w.r + 0.5) * cellH;
+          if (w.decodedPrefix) {
+            ctx.fillStyle = `rgba(252, 242, 246, ${w.alpha.toFixed(3)})`;
+            ctx.fillText(w.decodedPrefix, xStart, yCenter);
+          }
+          if (w.scrambleChar) {
+            const sx = w.decodedPrefix ? xStart + ctx.measureText(w.decodedPrefix).width : xStart;
+            ctx.fillStyle = `rgba(255, 214, 232, ${w.alpha.toFixed(3)})`;
+            ctx.fillText(w.scrambleChar, sx, yCenter);
+          }
+        }
+      }
+
+      // ---------------- ปุ่มซ่อนมุมขวาบน & ช่องพิมพ์ ----------------
+      const msgWidget = document.getElementById("msg-widget");
+      const btnToggle = document.getElementById("btn-toggle");
+      const customInput = document.getElementById("custom-msg");
+      let isOpen = false;
+
+      function setOpen(next) {
+        isOpen = next;
+        msgWidget.classList.toggle("open", isOpen);
+        btnToggle.setAttribute("aria-expanded", String(isOpen));
+        if (isOpen) {
+          setTimeout(() => { customInput.focus(); customInput.select(); }, 80);
+        } else {
+          customInput.blur();
+        }
+      }
+
+      btnToggle.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!isOpen); });
+      customInput.addEventListener("input", () => { PLACEMENTS = initWordPlacements(customInput.value); });
+      customInput.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "Enter") setOpen(false); });
+      document.addEventListener("click", (e) => { if (isOpen && !msgWidget.contains(e.target)) setOpen(false); });
+
+      // ---------------- Loop หลัก ----------------
+      let simTime = 0;
+      let lastNow = performance.now();
+
+      function frame(now) {
+        const dt = Math.min((now - lastNow) / 1000, 0.1);
+        lastNow = now;
+        simTime += dt;
+
+        const cycle = ((simTime % TOTAL_HEART_DUR) + TOTAL_HEART_DUR) % TOTAL_HEART_DUR;
+        let acc = 0, sceneIdx = 0;
+        for (let i = 0; i < HEART_SCENES.length; i++) {
+          if (cycle < acc + HEART_SCENES[i].dur) { sceneIdx = i; break; }
+          acc += HEART_SCENES[i].dur;
+        }
+        const u = clamp((cycle - acc) / HEART_SCENES[sceneIdx].dur, 0, 1);
+
+        let heartState;
+        if (sceneIdx === 0) heartState = evalHeartPhrase(cycle, u);
+        else if (sceneIdx === 1) heartState = evalHeartForm(cycle, u);
+        else if (sceneIdx === 2) heartState = evalHeartCompose(cycle, smooth(u * 1.25), 0.0, 0.0, 1.0);
+        else heartState = evalHeartCompose(cycle, 1.0, smooth(u / 0.28), smooth(u / 0.30), 1.0 - smooth((u - 0.72) / 0.28));
+
+        evaluateGarden(cycle, dt, heartState.outFade);
+        render(cycle, heartState);
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
